@@ -22,6 +22,7 @@
   <a href="#facial-rig">Facial rig</a> ·
   <a href="#material-maps">Material maps</a> ·
   <a href="#rendering">Rendering</a> ·
+  <a href="#roadmap">Roadmap</a> ·
   <a href="opengl/RENDERING.md">Viewer guide</a>
 </p>
 
@@ -276,6 +277,10 @@ For a closer look, run any of the following scripts with the same Python environ
 </details>
 
 [Contributing](CONTRIBUTING.md) · [Desktop workflow](.github/workflows/desktop.yml) · [Direct dependencies](requirements.txt) · [Release files](RELEASE_FILES.txt)
+
+## Roadmap
+
+- [ ] **Subagents** — Show which tasks Codex delegates, what each subagent is working on, and when its result returns to the main conversation.
 
 ## License and credits
 
