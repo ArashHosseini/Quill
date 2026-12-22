@@ -30,6 +30,6 @@ The setup script installs Python packages into a separate environment. This sour
 
 ## Demo recording
 
-The repository owner supplied the Live AI Companion viewport recording in `examples/companion/quill-demo.mp4`. The distribution copy uses H.264 at 30 fps. It shows the bundled portrait and captures a visit to the [W3C CSS home page](https://www.w3.org/Style/CSS/). The page content and marks belong to their respective owners.
+The repository owner supplied the Cloudline Courier viewport recording in `examples/companion/quill-demo.mp4`. The one-minute edit shows Quill reviewing code, original gameplay images, and a winning run from Astra’s game. The distribution copy uses silent H.264 video at 30 fps.
 
 The repository owner also supplied the emotion-sequence recording in `examples/companion/all-reactions.mp4` and the facial rig recording in `examples/companion/facial-rig.mp4`.
