@@ -1,12 +1,12 @@
-"""A viewport history of public actions. Tool arguments and output never become labels."""
+"""A viewport history of public actions with privacy-aware labels."""
 from dataclasses import dataclass
+from html import escape
 from math import ceil, cos, tau
 from time import monotonic
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient, QRegion
-from PySide6.QtWidgets import QToolTip, QWidget
-from html import escape
+from PySide6.QtWidgets import QFrame, QListWidget, QListWidgetItem, QToolTip, QWidget
 
 from chat_activity import tool_activity
 
@@ -21,6 +21,7 @@ class Action:
     key: str
     label: str
     phase: str
+    recording_label: str = ""
 
 
 def action_event(payload):
@@ -56,6 +57,7 @@ class Row:
     card: int
     file_key: str = ""
     change: str = ""
+    recording_label: str = ""
 
 
 class ActionTrail:
@@ -81,7 +83,7 @@ class ActionTrail:
             label += " · returned"
         else:
             lane,label = 0,event.label
-        self.rows.append(Row(label,lane,event.phase,tracks,self.last_card))
+        self.rows.append(Row(label,lane,event.phase,tracks,self.last_card,recording_label=event.recording_label))
 
     def file_change(self,operation,key,name,action):
         tag = (operation,key,action)
@@ -114,6 +116,17 @@ class ActionGraph(QWidget):
         self.row_count = 0
         self.remainder = 0
         self.hot = []
+        self.team = QListWidget(self)
+        self.team.setAccessibleName("Current chat goal and subagents")
+        self.team.setFrameShape(QFrame.NoFrame)
+        self.team.setFocusPolicy(Qt.NoFocus)
+        self.team.setSelectionMode(QListWidget.NoSelection)
+        self.team.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.team.setTextElideMode(Qt.ElideRight)
+        self.team.setStyleSheet("QListWidget{background:rgba(26,38,48,195);color:#e4edf5;"
+                                "border:0;border-radius:6px;font-size:11px} QListWidget::item{padding:3px}")
+        self.team.hide()
+        self.team_lines = []
         self.beacon_timer = QTimer(self)
         self.beacon_timer.setTimerType(Qt.PreciseTimer)
         self.beacon_timer.setInterval(33)
@@ -124,7 +137,7 @@ class ActionGraph(QWidget):
         self.update(0,max(0,self.height()-self.step),self.width(),self.step)
 
     def sync_beacon(self):
-        visible_rows = max(1,self.height()//self.step)
+        visible_rows = self.history_capacity()
         at_latest = self.offset==0 or self.row_count<=visible_rows
         active = self.isVisible() and self.row_count>0 and at_latest
         if active and not self.beacon_timer.isActive():
@@ -142,7 +155,31 @@ class ActionGraph(QWidget):
 
     def resizeEvent(self,event):
         super().resizeEvent(event)
+        self.place_team()
         self.sync_beacon()
+
+    def has_team(self):
+        return bool(self.team_lines)
+
+    def place_team(self):
+        height = min(23*self.team.count()+2,self.height()//2)
+        self.team.setGeometry(0,0,self.width(),height)
+
+    def show_team(self, lines):
+        if self.team_lines == lines:
+            return
+        self.team_lines = list(lines)
+        self.team.clear()
+        for label in lines:
+            item = QListWidgetItem(label,self.team)
+            item.setToolTip("<qt>"+escape(label)+"</qt>")
+        self.place_team()
+        self.team.setVisible(bool(lines))
+        self.update()
+
+    def history_capacity(self):
+        top = self.team.height()+4 if self.has_team() else 0
+        return max(1,(self.height()-top)//self.step)
 
     def display(self,trail):
         if self.trail is not trail:
@@ -160,7 +197,7 @@ class ActionGraph(QWidget):
         count = int(self.remainder/120)
         self.remainder -= count*120
         if self.trail:
-            limit = max(0,len(self.trail.rows)-max(1,self.height()//self.step))
+            limit = max(0,len(self.trail.rows)-self.history_capacity())
             self.offset = min(limit,max(0,self.offset+count))
         self.sync_beacon()
         self.update()
@@ -175,6 +212,8 @@ class ActionGraph(QWidget):
         super().mousePressEvent(event)
 
     def row_label(self,row):
+        if self.privacy.enabled and row.recording_label:
+            return row.recording_label
         if not row.file_key:
             return row.label
         name = self.privacy.alias("Files",row.file_key) if self.privacy.enabled else row.label
@@ -183,18 +222,18 @@ class ActionGraph(QWidget):
     def event(self,event):
         if event.type()==QEvent.ToolTip:
             for rect,_,row in self.hot:
-                if row.file_key and rect.contains(event.pos()):
+                if (row.file_key or row.recording_label) and rect.contains(event.pos()):
                     QToolTip.showText(event.globalPos(),"<qt>"+escape(self.row_label(row))+"</qt>",self)
                     return True
         return super().event(event)
 
     def paintEvent(self,event):
         rows = self.trail.rows if self.trail else ()
-        count = max(1,self.height()//self.step)
+        count = self.history_capacity()
         end = max(min(len(rows),count),len(rows)-self.offset)
         start = max(0,end-count)
         self.hot = []
-        region = QRegion()
+        region = QRegion(self.team.geometry()) if self.has_team() else QRegion()
         # Mask the graph in its own alpha layer so the portrait shows through.
         dpr = self.devicePixelRatioF()
         layer = QImage(ceil(self.width()*dpr),ceil(self.height()*dpr),QImage.Format_ARGB32_Premultiplied)

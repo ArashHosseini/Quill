@@ -113,6 +113,12 @@ An expanded card lists recorded file changes above the request, progress updates
 
 To open the stack at launch, run `.\launch.bat --chat-history` on Windows or `bash launch-opengl.sh --chat-history` on Linux.
 
+### Chat goal and subagents
+
+Open **Chat history** in Live AI Companion. The action graph shows the selected chat’s explicit Codex goal and its reported status whenever one is set. Above the action history, each subagent has a row for its assignment and last reported status. Scroll the list for more agents or hover a row to read its full label.
+
+When the parent starts a targeted wait, the graph names its recipients. A mailbox wait appears as **Main waiting for any subagent update**. A wait ending or timing out clears that wait; a subagent is marked completed only after a completion report. Privacy mode hides goal and assignment text and replaces names with numbered aliases.
+
 ### When the agent needs you
 
 [![Wide view of Quill looking toward the viewer, with the action graph above the stacked chat cards on the left and the Your turn question and timer beneath the face.](examples/companion/your-turn.png)](examples/companion/your-turn.png)
@@ -280,7 +286,7 @@ For a closer look, run any of the following scripts with the same Python environ
 
 ## Roadmap
 
-- [ ] **Subagents** — Show which tasks Codex delegates, what each subagent is working on, and when its result returns to the main conversation.
+- [x] **Subagents** — Show which tasks Codex delegates, what each subagent is working on, and when its result returns to the main conversation.
 - [ ] **Embodied subagents** — Give each subagent its own 3D character so you can follow where each one is looking as they work in parallel.
 
 ## License and credits

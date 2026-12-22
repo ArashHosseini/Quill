@@ -161,6 +161,7 @@ opengl/studio.py
 opengl/tear.frag
 opengl/tear.vert
 opengl/tearline.py
+opengl/team_activity.py
 opengl/test_activity_details.py
 opengl/test_attention.py
 opengl/test_chat_catalog.py
@@ -173,6 +174,7 @@ opengl/test_previews.py
 opengl/test_reactions.py
 opengl/test_review_monitor.py
 opengl/test_speech.py
+opengl/test_team_activity.py
 opengl/test_video_review.py
 opengl/test_viewport_privacy.py
 opengl/test_viewport_recording.py

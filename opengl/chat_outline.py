@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLineEdit, QPlainTex
                                QPushButton, QStackedWidget, QWidget,
                                QVBoxLayout)
 
+from team_activity import TeamDecoder, TeamEvent, TeamState
 from action_graph import Action, ActionGraph, ActionTrail, action_event
 from activity_details import clean
 from viewport_privacy import ViewportPrivacy
@@ -149,13 +150,16 @@ def history_entry(record):
     return FileChanges(turn_id, tuple(files),operation if isinstance(operation,str) else "") if files else None
 
 
-def read_batch(path, identity, offset):
+def read_batch(path, identity, offset, decoder=None):
     """Scan on a worker; wait for a complete newline before consuming a live row."""
     entries = []
     with path.open("rb") as stream:
         info = os.fstat(stream.fileno())
         key = (info.st_dev, info.st_ino)
         reset = key != identity or info.st_size < offset
+        if reset and decoder is not None:
+            decoder.calls.clear()
+            decoder.parent = path.stem[-36:]
         offset = 0 if reset else offset
         stream.seek(offset)
         deadline = monotonic() + 0.08
@@ -168,15 +172,28 @@ def read_batch(path, identity, offset):
             if not (any(key in prefix for key in (b'"function_call"',b'"function_call_output"',
                     b'"custom_tool_call"',b'"custom_tool_call_output"',b'"web_search_call"')) or b'"message"' in prefix or b'"FileChange"' in prefix or
                     (b'"CommandExecution"' in prefix and b'cat' in line[:1000]) or
-                    b'"patch_apply_end"' in prefix or b'"task_started"' in prefix):
+                    b'"patch_apply_end"' in prefix or b'"task_started"' in prefix or
+                    (decoder is not None and any(marker in prefix for marker in
+                     (b'"collab_', b'"sub_agent_activity"', b'"SubAgentActivity"', b'"CollabAgentToolCall"',
+                      b'"turn_aborted"', b'"task_complete')))):
                 continue
             try:
-                entry = history_entry(json.loads(line))
+                record = json.loads(line)
+                if decoder is not None:
+                    team = decoder.decode(record)
+                    if team:
+                        entries.append(team)
+                entry = history_entry(record)
             except (ValueError, RecursionError):
                 continue
             if entry:
                 entries.append(entry)
     return key, offset, reset, entries
+
+
+def read_outline(path, identity, offset, decoder):
+    batch = read_batch(path,identity,offset,decoder)
+    return (*batch,decoder.goal_for(path))
 
 
 class TurnStack(QWidget):
@@ -407,6 +424,9 @@ class ChatOutline(QFrame):
         self.hide()
 
     def clear(self):
+        self.decoder = TeamDecoder()
+        self.team = TeamState()
+        self.graph.show_team([])
         self.identity,self.offset = None,0
         self.turns = []
         self.files = []
@@ -462,7 +482,7 @@ class ChatOutline(QFrame):
         graph_height = min(265,int(h*.34),max(0,self.y()-gap-8))
         self.graph.setGeometry(self.x()+6,self.y()-graph_height-gap,width-12,graph_height)
         self.graph.setVisible(self.isVisible() and graph_height>=50 and
-                              bool(self.graph.trail and self.graph.trail.rows))
+                              (bool(self.graph.trail and self.graph.trail.rows) or self.graph.has_team()))
         self.outer.activate()
         self.pages.layout().activate()
         self.update_mask()
@@ -566,6 +586,7 @@ class ChatOutline(QFrame):
             cards.append((entry,i==len(self.messages)-1,len(self.files[turn])))
         self.stack.display(cards,index,animate)
         trail = self.trails[self.messages[self.selected][0]] if self.selected is not None else None
+        self.graph.show_team(self.team.summary(self.privacy.enabled))
         self.graph.display(trail)
         self.position_card()
         self.older.setEnabled(index>0)
@@ -582,7 +603,10 @@ class ChatOutline(QFrame):
             self.stack.empty_text = self.status.text()
 
     def append_entry(self, entry):
-        if isinstance(entry, TurnStarted):
+        if isinstance(entry, TeamEvent):
+            for label,private in self.team.apply(entry):
+                self.append_entry(Action("",label,"team",private))
+        elif isinstance(entry, TurnStarted):
             self.active_id = entry.turn_id
         elif isinstance(entry, FileChanges):
             index = self.turn_ids.get(entry.turn_id) if entry.turn_id else len(self.turns)-1
@@ -622,11 +646,12 @@ class ChatOutline(QFrame):
             future,self.future = self.future,None
             if self.submitted==self.generation:
                 try:
-                    self.identity,self.offset,reset,entries = future.result()
+                    self.identity,self.offset,reset,entries,goal = future.result()
                 except OSError:
                     self.status.setText("Chat history is unavailable.")
                 else:
                     if reset:
+                        self.team = TeamState()
                         self.turns.clear()
                         self.files.clear()
                         self.messages.clear()
@@ -635,13 +660,15 @@ class ChatOutline(QFrame):
                         self.turn_ids.clear()
                         self.active_id = ""
                         self.selected = None
+                    goal_changed = goal != self.team.goal
+                    self.team.goal = goal
                     for entry in entries:
                         self.append_entry(entry)
-                    if reset or any(not isinstance(entry,Action) for entry in entries):
+                    if reset or goal_changed or any(not isinstance(entry,Action) for entry in entries):
                         self.refresh_cards()
                     elif entries and self.selected is not None:
                         trail = self.trails[self.messages[self.selected][0]]
                         self.graph.display(trail)
         if self.path and self.toggle.isChecked():
             self.submitted = self.generation
-            self.future = self.executor.submit(read_batch,self.path,self.identity,self.offset)
+            self.future = self.executor.submit(read_outline,self.path,self.identity,self.offset,self.decoder)
