@@ -281,6 +281,7 @@ For a closer look, run any of the following scripts with the same Python environ
 ## Roadmap
 
 - [ ] **Subagents** — Show which tasks Codex delegates, what each subagent is working on, and when its result returns to the main conversation.
+- [ ] **Embodied subagents** — Give each subagent its own 3D character so you can follow where each one is looking as they work in parallel.
 
 ## License and credits
 
