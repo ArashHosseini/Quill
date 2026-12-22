@@ -9,6 +9,8 @@ README.md
 RELEASE_FILES.txt
 THIRD_PARTY_NOTICES.md
 WINDOWS.md
+assets/brand/quill-black.png
+assets/brand/quill-white.png
 build-portable.bat
 examples/Portrait-Active-Wrinkles.png
 examples/Portrait-Comparison.png

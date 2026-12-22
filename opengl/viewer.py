@@ -27,8 +27,8 @@ from pose_rig import PoseRig, PoseHandle
 import moderngl as gl
 import numpy as np
 from gnm.shape import gnm_common, gnm_numpy
-from PySide6.QtCore import QEvent, Qt, QSignalBlocker, Signal, QTimer
-from PySide6.QtGui import QMatrix4x4, QSurfaceFormat, QVector3D
+from PySide6.QtCore import QEvent, QSize, Qt, QSignalBlocker, Signal, QTimer
+from PySide6.QtGui import QIcon, QMatrix4x4, QSurfaceFormat, QVector3D
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel,
@@ -921,6 +921,13 @@ class Window(QWidget):
         caption.hide()
         self.companion = CompanionPanel(self.view)
         self.emotion_badge = EmotionBadge(self.view)
+        brand = QLabel(self.view)
+        brand.setAccessibleName("Quill logo")
+        brand.setAttribute(Qt.WA_TransparentForMouseEvents)
+        brand.setFixedSize(56, 56)
+        icon = QIcon(str(HERE.parent / "assets" / "brand" / "quill-white.png"))
+        brand.setPixmap(icon.pixmap(QSize(56, 56), self.view.devicePixelRatioF()))
+        brand.move(12, 12)
         self.companion.viewport_status.connect(self.emotion_badge.set_connection)
         self.emotion_badge.connection.clicked.connect(self.companion.show_activity)
         sidebar = QWidget()

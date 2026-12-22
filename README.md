@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/quill-white.png">
+    <img src="assets/brand/quill-black.png" width="112" height="112" alt="Quill face and feather logo">
+  </picture>
+</p>
+
 <h1 align="center">Quill</h1>
 <p align="center"><strong>Making AI behavior human-readable through expressive, real-time digital humans.</strong></p>
 
