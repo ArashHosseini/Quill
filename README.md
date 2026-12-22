@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/quill-white.png">
-    <img src="assets/brand/quill-black.png" width="112" height="112" alt="Quill face and feather logo">
-  </picture>
+  <img src="assets/brand/quill-black.png" width="112" height="112" alt="Quill face and feather logo">
 </p>
 
 <h1 align="center">Quill</h1>
