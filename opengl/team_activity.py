@@ -1,4 +1,5 @@
 """Public collaboration records and the explicit goal of the selected Codex chat."""
+from collections import Counter
 from contextlib import closing
 from dataclasses import dataclass
 import json
@@ -296,12 +297,19 @@ class TeamState:
             a.name = display.rsplit("/",1)[-1]
         return a
 
+    def agent_labels(self,private):
+        if private:
+            return {a.alias:a.alias for a in self.agents.values()}
+        counts = Counter(a.name or a.alias for a in self.agents.values())
+        return {a.alias: f"{a.name} ({a.alias})" if a.name and counts[a.name]>1 else a.name or a.alias
+                for a in self.agents.values()}
+
     def wait_label(self,ids,private):
-        names = []
-        for key in ids:
-            a = self.agent(key)
-            names.append(a.alias if private else a.name or a.alias)
-        return ", ".join(dict.fromkeys(names)) if names else "any subagent update"
+        if not ids:
+            return "any subagent update"
+        aliases = dict.fromkeys(self.agent(key).alias for key in ids)
+        labels = self.agent_labels(private)
+        return ", ".join(labels[alias] for alias in aliases)
 
     def apply(self,event):
         changes = []
@@ -338,11 +346,17 @@ class TeamState:
         if self.goal:
             objective,status = self.goal
             rows.append("Goal · "+status+("" if private else " · "+objective))
-        for ids in self.waits.values():
+        for ids in dict.fromkeys(self.waits.values()):
             rows.append("Main waiting for "+self.wait_label(ids,private))
+            if not ids:
+                open_agents = [key for key,agent in self.agents.items()
+                               if agent.status in ("Starting","Running") or
+                               (agent.task and not agent.status)]
+                if open_agents:
+                    rows.append("Open assignments · "+self.wait_label(open_agents,private))
+        labels = self.agent_labels(private)
         for a in self.agents.values():
-            name = a.alias if private else a.name or a.alias
-            label = name+" · "+(a.status or "Assigned")
+            label = labels[a.alias]+" · "+(a.status or "Assigned")
             if a.task and not private:
                 label += " · "+a.task
             rows.append(label)

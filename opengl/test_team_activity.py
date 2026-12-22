@@ -80,6 +80,83 @@ class TeamTests(unittest.TestCase):
         self.feed(call("w","wait_agent"),event("turn_aborted"))
         self.assertFalse(self.team.waits)
 
+    def test_open_assignments_follow_reports_during_a_mailbox_wait(self):
+        wait = "Main waiting for any subagent update"
+        self.feed(call("mail", "wait_agent"))
+        self.assertEqual(self.team.summary(False), [wait])
+
+        self.feed(call("first", "spawn_agent", message="Review rendering"),
+                  result("first", task_name="/root/render", nickname="Iris"),
+                  call("second", "spawn_agent", message="Check playback"),
+                  result("second", task_name="/root/playback", nickname="Echo"))
+        self.assertEqual(self.team.summary(False)[:2], [wait, "Open assignments · Iris, Echo"])
+        self.assertEqual(self.team.summary(True), [wait, "Open assignments · Agent 1, Agent 2",
+                                                   "Agent 1 · Assigned", "Agent 2 · Assigned"])
+        self.feed(call("progress", "list_agents"), result("progress", agents=[
+            {"agent_name":"/root/render", "agent_status":{"completed":"Review finished"}},
+            {"agent_name":"/root/playback", "agent_status":"running"}]))
+        self.assertEqual(self.team.summary(False)[:2], [wait, "Open assignments · Echo"])
+        self.assertEqual(self.team.summary(True)[:2], [wait, "Open assignments · Agent 2"])
+
+        self.feed(result("mail", timed_out=False),
+                  call("named", "functions.wait", ids=["/root/playback"]))
+        self.assertEqual(self.team.summary(False), ["Main waiting for Echo",
+                         "Iris · Completed · Review rendering", "Echo · Running · Check playback"])
+
+    def test_shared_nicknames_in_live_graph_and_tooltips(self):
+        app = QApplication.instance() or QApplication([])
+        view = QWidget()
+        drawer = ChatOutline(view)
+        drawer.team = self.team
+        view.resize(1050, 750)
+        view.show()
+        drawer.toggle.click()
+
+        def visible_labels():
+            drawer.refresh_cards()
+            app.processEvents()
+            listing = drawer.graph.team
+            self.assertTrue(listing.isVisible())
+            items = [listing.item(i) for i in range(listing.count())]
+            for item in items:
+                self.assertIn(item.text(), item.toolTip())
+            return [item.text() for item in items]
+
+        try:
+            self.feed(call("a", "spawn_agent", message="Review rendering"),
+                      result("a", task_name="/root/render", nickname="Iris"))
+            self.assertEqual(visible_labels(), ["Iris · Assigned · Review rendering"])
+            self.feed(call("b", "spawn_agent", message="Check playback"),
+                      result("b", task_name="/root/playback", nickname="Iris"),
+                      call("mail", "wait_agent"),
+                      call("named", "functions.wait", ids=["/root/playback", "playback", "/root/render"]))
+            mailbox = "Main waiting for any subagent update"
+            first, second = "Iris (Agent 1)", "Iris (Agent 2)"
+            named = f"Main waiting for {second}, {first}"
+            self.assertEqual(visible_labels(), [
+                mailbox, f"Open assignments · {first}, {second}", named,
+                first+" · Assigned · Review rendering", second+" · Assigned · Check playback"])
+            self.assertFalse(drawer.graph.grab().isNull())
+
+            self.feed(call("progress", "list_agents"), result("progress", agents=[
+                {"agent_name":"/root/playback", "agent_status":{"completed":"Done"}}]))
+            self.assertEqual(visible_labels(), [
+                mailbox, "Open assignments · "+first, named,
+                first+" · Assigned · Review rendering", second+" · Completed · Check playback"])
+            drawer.privacy.enabled = True
+            drawer.privacy_changed()
+            self.assertEqual(visible_labels(), [
+                mailbox, "Open assignments · Agent 1", "Main waiting for Agent 2, Agent 1",
+                "Agent 1 · Assigned", "Agent 2 · Completed"])
+            for index in range(drawer.graph.team.count()):
+                tip = drawer.graph.team.item(index).toolTip()
+                for hidden in ("Iris", "rendering", "playback"):
+                    self.assertNotIn(hidden, tip)
+        finally:
+            drawer.toggle.setChecked(False)
+            drawer.executor.shutdown()
+            view.close()
+
     def test_selected_goal_live_status_and_privacy_in_graph(self):
         app = QApplication.instance() or QApplication([])
         with TemporaryDirectory() as tmp:
@@ -122,11 +199,12 @@ class TeamTests(unittest.TestCase):
                     self.assertIn("Goal · active · Check exposure",graph.team_lines)
                     self.assertIn("Lumen · Assigned · Inspect the shader",graph.team_lines)
                     self.assertIn("Main waiting for any subagent update",graph.team_lines)
+                    self.assertIn("Open assignments · Lumen",graph.team_lines)
                     self.assertFalse(graph.grab().isNull())
                     drawer.privacy.enabled = True
                     drawer.privacy_changed()
                     self.assertEqual(graph.team_lines,["Goal · active","Main waiting for any subagent update",
-                                                      "Agent 1 · Assigned"])
+                                                      "Open assignments · Agent 1","Agent 1 · Assigned"])
                     for i in range(graph.team.count()):
                         self.assertNotIn("shader",graph.team.item(i).toolTip())
                     rows = [r for r in graph.trail.rows if r.phase=="team"]
