@@ -147,6 +147,7 @@ class CompanionPanel(QFrame):
             return
         privacy.enabled = enabled
         privacy.names.clear()
+        self.deck.stop_video()
         QToolTip.hideText()
         # Even cards already fading out and detached readers must switch before
         # the next viewport grab. Keep the underlying gaze memory and playback.
@@ -339,6 +340,9 @@ class CompanionPanel(QFrame):
         if self.deck.memory:
             self.deck.memory.seconds = self.lifetime.value()
         self.deck.refresh(a)
+        if self.live.video_request is not None:
+            filename, self.live.video_request = self.live.video_request, None
+            self.deck.open_video(filename)
         self.sync_memory()
         self.alert = None
         if connected and a.status.request:
@@ -355,6 +359,8 @@ class CompanionPanel(QFrame):
                                      target is not None and target.kind!="Moment")
         if self.alert:
             action,cue = "Input",BASE["Input"]
+        elif self.deck.video_playing():
+            action,cue = "Review",BASE["Review"]
         elif thinking:
             action,cue = "Thinking",BASE["Thinking"]
         event = (a, a.request, action, cue, connected)

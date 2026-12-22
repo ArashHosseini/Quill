@@ -173,10 +173,12 @@ opengl/test_previews.py
 opengl/test_reactions.py
 opengl/test_review_monitor.py
 opengl/test_speech.py
+opengl/test_video_review.py
 opengl/test_viewport_privacy.py
 opengl/test_viewport_recording.py
 opengl/video_capture.py
 opengl/video_import.py
+opengl/video_review.py
 opengl/viewer.py
 opengl/viewport_privacy.py
 opengl/viewport_recording.py

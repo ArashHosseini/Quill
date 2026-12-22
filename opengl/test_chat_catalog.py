@@ -30,6 +30,7 @@ class CatalogTests(unittest.TestCase):
                 path.write_bytes(b"Unparsed events")
             return uid,path
         uid,path = insert()
+        sidebar,_ = insert("agent_created_thread")
         insert(archived=1)
         insert("guardian_review")
         insert("subagent")
@@ -42,8 +43,9 @@ class CatalogTests(unittest.TestCase):
                 raise
         db.commit()
         entries = local_chats(self.home)
-        self.assertEqual([(c.id,c.title,c.folder) for c in entries],[(uid,"New name","project")])
-        self.assertEqual(db.execute("SELECT count(*) FROM threads").fetchone()[0],6)
+        self.assertCountEqual([(c.id,c.title,c.folder) for c in entries],
+                              [(key,"New name","project") for key in (uid,sidebar)])
+        self.assertEqual(db.execute("SELECT count(*) FROM threads").fetchone()[0],7)
 
     def test_legacy_index_filters_background_sessions(self):
         uid,worker = str(uuid4()),str(uuid4())

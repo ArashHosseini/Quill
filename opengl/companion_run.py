@@ -29,6 +29,7 @@ class LivePipe:
         self.receiver = None
         self.partial = b""
         self.items = {}
+        self.video_request = None
 
     def open(self, thread):
         if self.fd is not None or self.receiver is not None or not thread:
@@ -62,6 +63,7 @@ class LivePipe:
                 pass
         self.partial = b""
         self.items.clear()
+        self.video_request = None
 
     def read_rows(self):
         if self.receiver is not None:
@@ -81,7 +83,12 @@ class LivePipe:
         updated = {}
         for row in self.read_rows():
             try:
-                key, uid, label, chunk, code = json.loads(row)
+                packet = json.loads(row)
+                if (isinstance(packet, list) and len(packet) == 2 and packet[0] == "PlayVideo"
+                        and isinstance(packet[1], str) and len(packet[1]) <= 2048):
+                    self.video_request = packet[1]
+                    continue
+                key, uid, label, chunk, code = packet
                 if key not in ("Run","Tests") or not all(isinstance(s, str) for s in (uid,label,chunk)):
                     continue
                 if code is not None and type(code) is not int:
@@ -117,7 +124,39 @@ def listeners(thread):
     return pipes
 
 
+def request_video(argv):
+    if len(argv) != 1:
+        sys.exit("Usage: companion_run.py --play-video VIDEO")
+    path = Path(argv[0]).absolute()
+    if not path.is_file() or path.suffix.lower() not in (".mp4", ".mov", ".webm", ".m4v"):
+        sys.exit("Choose a local MP4, MOV, M4V or WebM file in the paired project.")
+    packet = (json.dumps(["PlayVideo", str(path)], ensure_ascii=False)+"\n").encode()
+    if len(packet) > 4096:
+        sys.exit("Video path is too long.")
+    if USE_QT:
+        from PySide6.QtCore import QCoreApplication
+        application = QCoreApplication.instance() or QCoreApplication([])
+    delivered = False
+    for target in listeners(os.getenv("CODEX_THREAD_ID","")):
+        try:
+            if USE_QT:
+                target.send(packet)
+            else:
+                os.write(target, packet)
+            delivered = True
+        except OSError:
+            pass
+        finally:
+            target.close() if USE_QT else os.close(target)
+    if not delivered:
+        sys.exit("Connect this chat in Live AI Companion and enable activity targets.")
+    print("Requested video playback in Quill.")
+    return 0
+
+
 def run(argv):
+    if argv[:1] == ["--play-video"]:
+        return request_video(argv[1:])
     tests = argv[:1] == ["--tests"]
     if tests:
         argv = argv[1:]

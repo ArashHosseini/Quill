@@ -18,6 +18,7 @@ from code_reading import LineReader, Stop, unproject
 from review_monitor import MonitorSurface, review_locations
 from PySide6.QtCore import QPointF, QRectF
 from viewport_privacy import ViewportPrivacy
+from video_review import VideoClip, VideoPlayback, project_video
 from activity_details import Detail, clean
 from reactions import verdict
 from preview_data import ROOT, Change, Edits, SavedFiles, change
@@ -133,6 +134,13 @@ class Card(QFrame):
         self.pin.setToolTip("Keep this object visible")
         self.pin.toggled.connect(lambda on: self.pin.setText("◆" if on else "◇"))
         header.addWidget(self.pin)
+        self.transport = None
+        if key == "Review":
+            self.transport = QPushButton("Replay")
+            self.transport.setAccessibleName("Video playback")
+            self.transport.setMinimumWidth(48)
+            self.transport.hide()
+            header.addWidget(self.transport)
         self.expand = QPushButton("↗")
         self.expand.setToolTip("Enlarge " + key.lower() + " preview")
         self.expand.setAccessibleName(self.expand.toolTip())
@@ -267,10 +275,19 @@ class Card(QFrame):
         self.hovered = hovered
         self.update_density()
 
+    def video_frame(self, clip):
+        self.image = clip.poster if clip.poster is not None else QPixmap()
+        self.expand.setEnabled(not self.image.isNull())
+        if self.image.isNull() or clip.status == "Video unavailable":
+            self.page.setText(clip.status)
+            self.full.setText(clip.status)
+        else:
+            self.update_image()
+
     def update_image(self):
         if self.key in ("Web","Review") and not self.image.isNull():
             for label in (self.page, self.full):
-                if label.width() > 0 and label.height() > 0:
+                if (label is self.page or self.dialog.isVisible()) and label.width() > 0 and label.height() > 0:
                     label.setPixmap(self.image.scaled(label.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
 
     def eventFilter(self, obj, event):
@@ -323,6 +340,13 @@ class Card(QFrame):
             self.subject.setVisible(bool(path and path != "/"))
             return
         if obj.kind == "Review":
+            video = isinstance(obj.data, VideoClip)
+            self.transport.setVisible(video)
+            if video:
+                self.title.setText("Video review")
+                self.dialog.setWindowTitle(obj.name)
+                self.video_frame(obj.data)
+                return
             self.title.setText("Image review")
             self.image = obj.data if isinstance(obj.data,QPixmap) else QPixmap()
             self.expand.setEnabled(not self.image.isNull())
@@ -403,6 +427,8 @@ class PreviewDeck(QObject):
         self.memory = None
         self.history = None
         self.jobs = {}
+        self.playback = None
+        self.video_key = None
         self.timer = QTimer(self)
         self.timer.setInterval(33)
         self.timer.timeout.connect(self.layout)
@@ -436,6 +462,68 @@ class PreviewDeck(QObject):
             return [Change(name,body,summary,0)]
         return entries
 
+    def open_video(self, filename):
+        if not self.enabled or self.privacy.enabled or self.memory is None:
+            return
+        path = project_video(self.project, filename)
+        if path is None:
+            return
+        key = "video:" + path.relative_to(self.project).as_posix()
+        self.stop_video()
+        clip = VideoClip(path)
+        self.memory.store(key, "Review", path.name, clip, self.view.elapsed)
+        self.video_key = self.latest_key = key
+        try:
+            self.playback = VideoPlayback(self)
+        except ImportError:
+            clip.status = "Qt Multimedia is unavailable"
+            self.video_key = None
+            return
+        self.playback.frame.connect(self.video_frame)
+        self.playback.changed.connect(self.video_state)
+        self.playback.start(clip)
+        self.memory.secondary = None
+        self.layout()
+
+    def stop_video(self):
+        self.video_key = None
+        player, self.playback = self.playback, None
+        if player:
+            player.close_clip()
+            player.deleteLater()
+
+    def video_playing(self):
+        return self.playback is not None and self.playback.playing()
+
+    def video_frame(self):
+        card = self.cards.get(self.video_key)
+        if card and not self.privacy.enabled and self.playback.clip:
+            card.video_frame(self.playback.clip)
+
+    def video_state(self):
+        card = self.cards.get(self.video_key)
+        if card and self.playback and self.playback.clip:
+            card.video_frame(self.playback.clip)
+            self.video_button(card)
+
+    def video_button(self, card):
+        if self.video_playing():
+            card.transport.setText("Pause")
+        elif self.playback and self.playback.player.position() and self.playback.clip.status != "Finished":
+            card.transport.setText("Resume")
+        else:
+            card.transport.setText("Replay")
+
+    def toggle_video(self, key):
+        obj = self.memory.items.get(key) if self.memory else None
+        if not obj or not isinstance(obj.data, VideoClip) or self.privacy.enabled:
+            return
+        if key != self.video_key or obj.data.status == "Video unavailable":
+            self.open_video(str(obj.data.path))
+        else:
+            self.memory.attend(key,self.view.elapsed)
+            self.playback.toggle()
+
     def drop(self, key):
         card = self.cards.pop(key)
         card.dialog.hide()
@@ -444,6 +532,7 @@ class PreviewDeck(QObject):
         card.deleteLater()
 
     def clear(self):
+        self.stop_video()
         self.latest_key = None
         self.submitted.clear()
         if self.request:
@@ -732,6 +821,13 @@ class PreviewDeck(QObject):
         dt = min(.12,clock-self.last)
         self.last = clock
         w,h = view.width(), view.height()
+        video = memory.items.get(self.video_key)
+        if video and self.video_playing():
+            if memory.primary != video.key:
+                memory.attend(video.key, now)
+            memory.secondary = memory.badge = None
+            video.touched = now
+            video.release = now + video.span
         memory._trim(now)
         memory.reading = None
         looking = memory.fixation(now)
@@ -767,6 +863,8 @@ class PreviewDeck(QObject):
                 card = self.cards[obj.key] = Card(None,obj.kind)
                 self.monitor.attach(card,obj.key)
                 card.pin.toggled.connect(lambda on,key=obj.key:self.pin(key,on))
+                if card.transport is not None:
+                    card.transport.clicked.connect(lambda _,key=obj.key:self.toggle_video(key))
                 if card.reader:
                     card.reader.follow.toggled.connect(lambda on,key=obj.key:self.resume_reading(key,on))
                     card.reader.focus_requested.connect(lambda key=obj.key:self.resume_reading(key,True))
@@ -774,6 +872,11 @@ class PreviewDeck(QObject):
             card = self.cards[obj.key]
             proxy = card.graphicsProxyWidget()
             card.display(obj,self.privacy)
+            if isinstance(obj.data, VideoClip) and not self.privacy.enabled:
+                if obj.key == self.video_key:
+                    self.video_button(card)
+                else:
+                    card.transport.setText("Replay")
             card.set_active(view.performance.look==obj.key)
             prominent = obj is focus
             slot = slots[obj.key]
@@ -808,9 +911,12 @@ class PreviewDeck(QObject):
             elif obj.kind in ("Web","Review"):
                 local = QPointF(card.page.geometry().center())
                 if looking is obj:
-                    if card.scan_locations is None:
+                    tick = int(max(0,now-memory.since)/1.08)
+                    if card.scan_locations is None or (obj.key == self.video_key and
+                                                        tick != getattr(card,"scan_tick",-1)):
+                        card.scan_tick = tick
                         card.scan_locations = review_locations(card)
-                    i = int(max(0,now-memory.since)/1.08)%len(card.scan_locations)
+                    i = tick % len(card.scan_locations)
                     u,v = card.scan_locations[i]
                     if not card.image.isNull():
                         # Use the same fit as QLabel's centered preview.

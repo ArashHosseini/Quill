@@ -120,12 +120,21 @@ The **Live chat** badge beside the emotion shows the connection state. Click it 
 
 This portrait was captured in the live viewer while it waited for a reply in Codex. Expressions illustrate observable activity. They do not reveal private reasoning or establish what an AI feels.
 
+### Playing a project video from chat
+
+Ask “Play the winning-run video in Quill.” The agent can run the following command from its project, using the Python environment that runs Quill. Keep **Show activity targets** enabled. Privacy mode suppresses video and audio. Quill accepts MP4, M4V, MOV and WebM files inside the paired project. Playback depends on the codecs available to Qt Multimedia.
+
+```sh
+python "<Quill>/opengl/companion_run.py" --play-video "outputs/Lantern Relay run.mp4"
+```
+
 ### What the character is following
 
 | During a task | What you can see |
 | --- | --- |
 | Reading and editing | A file card shows an excerpt or a diff. The eyes follow the highlighted text as the card scrolls. Expand the card to pause, replay or jump between edits. |
 | Running commands | Separate **Run** and **Tests** cards show available output and exit codes. A successful rerun of a failed check can trigger relief. |
+| Playing a video | Ask the paired agent to play a project clip. Its native **Video review** card supports pause, resume and replay. The eyes scan the displayed frames, and the viewport recorder captures the card. |
 | Reviewing results | The active image or website expands beside the portrait in a frameless, camera-facing layout. The eyes scan the preview while other activities appear around the face at their remembered positions. An eye marks the active fixation. Code edits highlight added lines in green and removed lines in red. Runs and tests show a read-only terminal with live output and exit status. Hover over a card or open its reader for full opacity. Click a thumbnail to revisit it. Chat history has its own stack. |
 | Explaining progress | **Activity & plan** shows recent actions, reported steps and check results. **Inferred** marks a purpose the viewer estimated from the activity. |
 | Monitoring other work | **Watch other chats…** adds status and input alerts for up to three more chats. Select one to make it the primary conversation. |

@@ -36,7 +36,7 @@ def _metadata(home):
                     "title" if "title" in columns else "''")
                 user = "source IN ('cli','vscode','appServer','app_server','desktop')"
                 if "thread_source" in columns:
-                    user = f"(thread_source='user' OR (thread_source IS NULL AND {user}))"
+                    user = f"(thread_source IN ('user','agent_created_thread') OR (thread_source IS NULL AND {user}))"
                 sql = f"SELECT id, substr({title},1,180), cwd FROM threads WHERE archived=0 AND {user}"
                 return {uid: (name,project) for uid,name,project in db.execute(sql)}
         except sqlite3.Error:
