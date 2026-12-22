@@ -26,11 +26,11 @@
   <a href="opengl/RENDERING.md">Viewer guide</a>
 </p>
 
-https://github.com/user-attachments/assets/4f992fba-3d59-49c2-b2d4-f974b5419374
+https://github.com/user-attachments/assets/6ef9c8e1-177a-440d-85d0-e35eae6c5b37
+
+<p align="center"><sub>We change the character’s identity in real time during this live Codex session.</sub></p>
 
 Quill explores a more intuitive form of human–AI interaction through expressive, real-time digital humans. By translating an AI agent’s operational states, attention, and task progress into facial expressions, gaze, and natural movement, the project aims to make agent behavior more understandable, transparent, and accessible to humans.
-
-In this one-minute recording, Astra fixes a missed landing in *Cloudline Courier*. Quill follows the code edit, looks over gameplay frames, and watches the winning run play in a native video review card.
 
 <p align="center">
   <a href="examples/companion/surprise.png"><img src="examples/companion/surprise.png" width="32%" alt="Surprise, with raised eyebrows and parted lips"></a>

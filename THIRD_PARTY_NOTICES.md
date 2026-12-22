@@ -30,6 +30,6 @@ The setup script installs Python packages into a separate environment. This sour
 
 ## Demo recording
 
-The repository owner supplied the Cloudline Courier viewport recording in `examples/companion/quill-demo.mp4`. The one-minute edit shows Quill reviewing code, original gameplay images, and a winning run from Astra’s game. The distribution copy uses silent H.264 video at 30 fps.
+The repository owner supplied the full Quill viewport recording in `examples/companion/quill-demo.mp4`. It shows a live Codex session with two subagents and a real-time character identity change. The README copy preserves the original 2086 × 900 resolution and frame timing and masks local details in the viewport.
 
 The repository owner also supplied the emotion-sequence recording in `examples/companion/all-reactions.mp4` and the facial rig recording in `examples/companion/facial-rig.mp4`.
