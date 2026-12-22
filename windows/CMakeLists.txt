@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.24)
+project(Quill LANGUAGES CXX)
+add_executable(Quill WIN32 launcher.cpp)
+target_compile_features(Quill PRIVATE cxx_std_17)
+target_link_libraries(Quill PRIVATE shell32 user32)
+set_target_properties(Quill PROPERTIES MSVC_RUNTIME_LIBRARY MultiThreaded)

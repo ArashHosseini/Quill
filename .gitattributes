@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.task binary
+*.npz binary
+*.npy binary
+*.jpg binary
+*.png binary
+*.hdr binary
+*.bat text eol=crlf
+*.mp4 binary

@@ -1,0 +1,17 @@
+# Windows and Linux x86_64, CPython 3.13
+absl-py>=2
+etils[epath,enp]>=1.12
+immutabledict>=4
+jaxtyping>=0.3
+typeguard==2.13.3
+typing-extensions>=4.12
+numpy>=2.2,<3
+scipy>=1.15,<2
+pillow>=11
+moderngl>=5.12
+PySide6-Essentials>=6.8,<7
+PySide6-Addons>=6.8,<7
+slangpy>=0.43,<0.44
+mediapipe>=0.10.31
+opencv-contrib-python>=4.11
+playwright>=1.50; sys_platform == 'win32'

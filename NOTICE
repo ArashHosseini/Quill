@@ -1,0 +1,25 @@
+Quill
+Independent desktop interface for human–AI interaction
+
+The original viewer code is licensed under the Apache License, Version 2.0.
+
+This distribution includes portions of Google GNM, Copyright 2026 Google
+LLC, the Google GNM v4 head model, Google MediaPipe Face Landmarker, and
+a controller take generated from synthetic GNM sample media by Google LLC
+(GNM Team). See LICENSE and opengl/gnm/LICENSE. The latter also contains
+the MIT notice for tongue animation meshes, Copyright (c) 2022 Salvador Medina.
+
+Infinite, 3D Head Scan by Lee Perry-Smith, based on a work at
+www.triplegangers.com. CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
+The viewer adapts the textures to the GNM mesh, bakes derived material maps
+and renders the example portraits. See opengl/materials/LeePerrySmith_License.txt.
+
+Photogrammetry Headscan - Jon Tojek - 2022 by tojek_vfx. CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Color and normal images extracted from the model are remapped and blended
+with the base material when this skin is selected.
+
+Studio Small 08 by Sergej Majboroda, Poly Haven, CC0.
+
+Full sources and modification notes are in THIRD_PARTY_NOTICES.md and
+opengl/materials/ATTRIBUTION.md. No endorsement by the above parties is implied.
